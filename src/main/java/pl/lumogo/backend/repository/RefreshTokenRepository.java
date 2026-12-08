@@ -20,4 +20,5 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     );
 
     void deleteByTokenHash(String tokenHash);
+    void deleteByUserEmail(String userEmail);
 }

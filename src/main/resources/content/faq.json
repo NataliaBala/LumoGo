@@ -20,7 +20,15 @@
     "answer": "Go to Profile → Change password. You will need your current password."
   },
   {
+    "question": "What if I forgot my password?",
+    "answer": "Choose Forgot password on the sign-in screen and enter your account email. If an account exists, we will send a reset link that is valid for 30 minutes. The link can only be used once."
+  },
+  {
+    "question": "Can I connect Google Calendar?",
+    "answer": "Yes. You can connect your Google Calendar to check when you are busy. LumoGo requests read-only access and checks busy time periods; it does not add or change calendar events. You can disconnect it in the app at any time."
+  },
+  {
     "question": "How do I delete my account?",
-    "answer": "Go to Profile → Delete account. Your account, saved plans and preferences are deleted permanently."
+    "answer": "Go to Profile → Delete account. Your account, saved plans, preferences and connected Google Calendar tokens are deleted permanently."
   }
 ]

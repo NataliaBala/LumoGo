@@ -115,7 +115,8 @@ class AuthControllerTest {
             .andExpect(status().isOk());
         mvc.perform(get("/api/interests/user").header("Authorization", "Bearer " + token))
             .andExpect(jsonPath("$.interests[0]").value("Bieganie"));
-        mvc.perform(get("/api/widget/status").header("Authorization", "Bearer " + token))
+        mvc.perform(get("/api/widget/status").header("Authorization", "Bearer " + token)
+                .param("email", "victim@example.com"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.email").value("owner@example.com"));
     }

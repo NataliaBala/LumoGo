@@ -12,6 +12,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import pl.lumogo.backend.service.WeatherConditionService;
 import pl.lumogo.backend.service.WeatherConditionService.WeatherConditionResponse;
 import pl.lumogo.backend.service.WeatherConditionService.BestWindowResponse;
+import pl.lumogo.backend.service.WeatherConditionService.LumoRecommendationResponse;
+import pl.lumogo.backend.service.WeatherConditionService.WeatherForecastResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
 
@@ -36,6 +38,17 @@ public class WeatherConditionController {
         return ResponseEntity.ok(weatherConditionService.getTodayConditions(lat, lon));
     }
 
+    @GetMapping("/weather/forecast")
+    @Operation(summary = "Prognoza pogody na 7 dni", description = "Zwraca dzienną prognozę pogody, domyślnie dla Warszawy.")
+    @ApiResponse(responseCode = "200", description = "Prognoza pogody pobrana pomyślnie")
+    @ApiResponse(responseCode = "503", description = "Prognoza niedostępna")
+    public ResponseEntity<WeatherForecastResponse> getWeatherForecast(
+        @RequestParam(required = false) @Parameter(description = "Szerokość geograficzna (domyślnie Warszawa)") Double lat,
+        @RequestParam(required = false) @Parameter(description = "Długość geograficzna (domyślnie Warszawa)") Double lon
+    ) {
+        return ResponseEntity.ok(weatherConditionService.getWeatherForecast(lat, lon));
+    }
+
     @GetMapping("/conditions/best-window")
     @Operation(summary = "Najlepsze okno na aktywność w danym dniu",
         description = "Na podstawie prognozy godzinowej (temperatura, wilgotność, wiatr, szansa opadów, AQI). "
@@ -50,5 +63,20 @@ public class WeatherConditionController {
         @RequestParam(defaultValue = "30") @Parameter(description = "Długość aktywności w minutach (15-240)") int durationMinutes
     ) {
         return ResponseEntity.ok(weatherConditionService.findBestWindow(lat, lon, date, durationMinutes));
+    }
+
+    @GetMapping("/recommendations/lumo")
+    @Operation(summary = "Dynamiczna rekomendacja Lumo",
+        description = "Zwraca rekomendowane okno oraz tekstową rekomendację obliczoną na podstawie prognozy pogody.")
+    @ApiResponse(responseCode = "200", description = "Rekomendacja wyliczona")
+    @ApiResponse(responseCode = "400", description = "Nieprawidłowa data lub długość aktywności")
+    @ApiResponse(responseCode = "422", description = "Brak dostępnego okna na aktywność w wybranym dniu")
+    public ResponseEntity<LumoRecommendationResponse> getLumoRecommendation(
+        @RequestParam(required = false) @Parameter(description = "Szerokość geograficzna (domyślnie Warszawa)") Double lat,
+        @RequestParam(required = false) @Parameter(description = "Długość geograficzna (domyślnie Warszawa)") Double lon,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Parameter(description = "Dzień, np. 2026-11-10") LocalDate date,
+        @RequestParam(defaultValue = "30") @Parameter(description = "Długość aktywności w minutach (15-240)") int durationMinutes
+    ) {
+        return ResponseEntity.ok(weatherConditionService.getLumoRecommendation(lat, lon, date, durationMinutes));
     }
 }

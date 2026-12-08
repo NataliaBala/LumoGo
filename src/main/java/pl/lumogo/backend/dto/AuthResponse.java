@@ -22,6 +22,10 @@ public class AuthResponse {
     private String gender;
     @Schema(description = "Token JWT (Bearer) zwracany przy logowaniu i rejestracji")
     private String token;
+    @Schema(description = "Refresh token do pobrania nowego JWT po jego wygaśnięciu")
+    private String refreshToken;
+    @Schema(description = "Czas ważności JWT w sekundach")
+    private Long expiresIn;
     @Schema(description = "Kod błędu do tłumaczenia w aplikacji", example = "EMAIL_TAKEN",
         allowableValues = {"EMAIL_TAKEN", "INVALID_CREDENTIALS", "VALIDATION_ERROR", "USER_NOT_FOUND", "NO_CHANGES"})
     private String code;
@@ -54,8 +58,23 @@ public class AuthResponse {
         return this;
     }
 
+    public AuthResponse withTokens(String token, String refreshToken, long expiresIn) {
+        this.token = token;
+        this.refreshToken = refreshToken;
+        this.expiresIn = expiresIn;
+        return this;
+    }
+
     public String getToken() {
         return token;
+    }
+
+    public String getRefreshToken() {
+        return refreshToken;
+    }
+
+    public Long getExpiresIn() {
+        return expiresIn;
     }
 
     public String getCode() {

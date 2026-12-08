@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class TokenService {
@@ -37,10 +38,15 @@ public class TokenService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
             .issuer("lumogo")
             .subject(email)
+            .id(UUID.randomUUID().toString())
             .issuedAt(now)
             .expiresAt(now.plus(ttl))
             .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+    }
+
+    public long getTtlSeconds() {
+        return ttl.toSeconds();
     }
 }

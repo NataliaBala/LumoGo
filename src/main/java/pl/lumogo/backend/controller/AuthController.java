@@ -18,10 +18,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pl.lumogo.backend.dto.AuthResponse;
 import pl.lumogo.backend.dto.ChangePasswordRequest;
+import pl.lumogo.backend.dto.ForgotPasswordRequest;
 import pl.lumogo.backend.dto.LoginRequest;
 import pl.lumogo.backend.dto.RegisterRequest;
+import pl.lumogo.backend.dto.RefreshTokenRequest;
+import pl.lumogo.backend.dto.ResetPasswordRequest;
 import pl.lumogo.backend.dto.UpdateProfileRequest;
 import pl.lumogo.backend.service.AuthService;
+import pl.lumogo.backend.service.PasswordResetService;
+import pl.lumogo.backend.service.RefreshTokenService;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -29,9 +34,14 @@ import pl.lumogo.backend.service.AuthService;
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
+    private final RefreshTokenService refreshTokenService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, PasswordResetService passwordResetService,
+                          RefreshTokenService refreshTokenService) {
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     @PostMapping("/register")
@@ -50,6 +60,31 @@ public class AuthController {
     @ApiResponse(responseCode = "401", description = "Nieprawidłowy e-mail lub hasło (code: INVALID_CREDENTIALS)")
     public ResponseEntity<AuthResponse> login(@RequestBody @Validated LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Wyślij link do resetu hasła", description = "Odpowiedź nie ujawnia, czy konto o podanym adresie e-mail istnieje.")
+    @ApiResponse(responseCode = "202", description = "Jeśli konto istnieje, wysłano wiadomość z linkiem ważnym 30 minut")
+    public ResponseEntity<Void> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+        passwordResetService.requestReset(request.getEmail());
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Ustaw nowe hasło przy użyciu jednorazowego tokena z e-maila")
+    @ApiResponse(responseCode = "204", description = "Hasło zostało zresetowane")
+    @ApiResponse(responseCode = "400", description = "Token nieprawidłowy/wygasł albo hasło nie spełnia wymagań")
+    public ResponseEntity<Void> resetPassword(@RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request.getToken(), request.getNewPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/refresh")
+    @Operation(summary = "Odśwież JWT przy użyciu refresh tokena", description = "Refresh token jest rotowany przy każdym użyciu.")
+    @ApiResponse(responseCode = "200", description = "Zwraca nowy JWT i nowy refresh token")
+    @ApiResponse(responseCode = "400", description = "Refresh token jest nieprawidłowy lub wygasł")
+    public ResponseEntity<AuthResponse> refresh(@RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(refreshTokenService.refresh(request.getRefreshToken()));
     }
 
     @GetMapping("/profile")

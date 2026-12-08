@@ -144,7 +144,19 @@ class UserDataEndpointsTest {
 
     @Test
     void contentIsPublic() throws Exception {
-        mvc.perform(get("/api/content/faq")).andExpect(status().isOk()).andExpect(jsonPath("$[0].question").isNotEmpty());
-        mvc.perform(get("/api/content/privacy")).andExpect(status().isOk()).andExpect(jsonPath("$.sections[0].title").isNotEmpty());
+        mvc.perform(get("/api/content/faq"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].question").isNotEmpty())
+            .andExpect(jsonPath("$[5].answer").value(org.hamcrest.Matchers.containsString("30 minutes")))
+            .andExpect(jsonPath("$[6].answer").value(org.hamcrest.Matchers.containsString("read-only access")))
+            .andExpect(jsonPath("$[7].answer").value(org.hamcrest.Matchers.containsString("Google Calendar tokens")));
+        mvc.perform(get("/api/content/privacy"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.lastUpdated").value(org.hamcrest.Matchers.containsString("DRAFT")))
+            .andExpect(jsonPath("$.sections[0].title").isNotEmpty())
+            .andExpect(jsonPath("$.sections[1].content").value(org.hamcrest.Matchers.containsString("encrypted")))
+            .andExpect(jsonPath("$.sections[3].title").value("Google Calendar"))
+            .andExpect(jsonPath("$.sections[3].content").value(org.hamcrest.Matchers.containsString("read-only access")))
+            .andExpect(jsonPath("$.sections[5].content").value(org.hamcrest.Matchers.containsString("30 minutes")));
     }
 }

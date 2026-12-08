@@ -7,11 +7,15 @@
     },
     {
       "title": "Data we store",
-      "content": "Your account: email address, first name, optional last name and gender, and your password in hashed form (we never store it in plain text). Your saved plans (activity, date and time) and planner preferences (default duration, favourite activities)."
+      "content": "Your account: email address, first name, optional last name and gender, and your password in hashed form (we never store it in plain text). We also store saved plans (activity, date and time), planner preferences (default duration and favourite activities), and hashes of refresh tokens used to renew your LumoGo sign-in. If you request a password reset, we temporarily store a hash of the single-use reset token. If you connect Google Calendar, we store its access and refresh tokens encrypted so we can retrieve busy time periods. We do not store the Google authorization code after exchanging it."
     },
     {
       "title": "Location",
       "content": "If you allow it, the app uses your approximate location while it is open. Coordinates are rounded to about 1 km and sent to our server only to fetch weather and air quality from Open-Meteo. We do not store your location."
+    },
+    {
+      "title": "Google Calendar",
+      "content": "If you connect Google Calendar, LumoGo uses read-only access to check busy time periods in your primary calendar for the date range you request. We do not create or change calendar events, and the returned busy periods are not saved by this backend. You can disconnect Google Calendar in the app; disconnecting removes the Google tokens stored for your LumoGo account. Deleting your LumoGo account also removes those tokens."
     },
     {
       "title": "What we don't do",
@@ -19,7 +23,7 @@
     },
     {
       "title": "How long we keep data",
-      "content": "Until you delete your account. Deleting your account in Profile → Delete account permanently removes your account, saved plans and preferences."
+      "content": "Account data, saved plans and preferences are kept until you delete your account. Password reset tokens expire after 30 minutes and are single-use. LumoGo refresh tokens expire after up to 90 days and are revoked when you change or reset your password. Google Calendar tokens are kept until you disconnect the calendar or delete your LumoGo account. Deleting your account in Profile → Delete account removes your account, saved plans, preferences, refresh tokens and connected Google Calendar tokens."
     },
     {
       "title": "Your rights",

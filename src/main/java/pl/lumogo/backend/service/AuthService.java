@@ -11,8 +11,9 @@ import pl.lumogo.backend.dto.RegisterRequest;
 import pl.lumogo.backend.dto.UpdateProfileRequest;
 import pl.lumogo.backend.model.AppUser;
 import pl.lumogo.backend.repository.AppUserRepository;
+import pl.lumogo.backend.repository.CalendarConnectionRepository;
+import pl.lumogo.backend.repository.PasswordResetTokenRepository;
 import pl.lumogo.backend.repository.SavedPlanRepository;
-import pl.lumogo.backend.security.TokenService;
 
 import java.util.Locale;
 
@@ -22,19 +23,25 @@ public class AuthService {
     private final AppUserRepository appUserRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
-    private final TokenService tokenService;
     private final SavedPlanRepository savedPlanRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final RefreshTokenService refreshTokenService;
+    private final CalendarConnectionRepository calendarConnectionRepository;
 
     public AuthService(AppUserRepository appUserRepository,
                        PasswordEncoder passwordEncoder,
                        AuthenticationManager authenticationManager,
-                       TokenService tokenService,
-                       SavedPlanRepository savedPlanRepository) {
+                       SavedPlanRepository savedPlanRepository,
+                       PasswordResetTokenRepository passwordResetTokenRepository,
+                       RefreshTokenService refreshTokenService,
+                       CalendarConnectionRepository calendarConnectionRepository) {
         this.savedPlanRepository = savedPlanRepository;
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
+        this.refreshTokenService = refreshTokenService;
+        this.calendarConnectionRepository = calendarConnectionRepository;
         this.appUserRepository = appUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
-        this.tokenService = tokenService;
     }
 
     @Transactional
@@ -56,7 +63,7 @@ public class AuthService {
 
         appUserRepository.save(appUser);
 
-        return AuthResponse.of(appUser, "Konto utworzone pomyślnie").withToken(tokenService.issue(appUser.getEmail()));
+        return refreshTokenService.issueForUser(appUser, "Konto utworzone pomyślnie");
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -76,7 +83,7 @@ public class AuthService {
         AppUser appUser = appUserRepository.findByEmail(email)
             .orElseThrow(UserNotFoundException::new);
 
-        return AuthResponse.of(appUser, "Zalogowano pomyślnie").withToken(tokenService.issue(appUser.getEmail()));
+        return refreshTokenService.issueForUser(appUser, "Zalogowano pomyślnie");
     }
 
     public AuthResponse getProfile(String email) {
@@ -124,6 +131,7 @@ public class AuthService {
             }
             validatePassword(request.getPassword());
             appUser.setPassword(passwordEncoder.encode(request.getPassword()));
+            refreshTokenService.revokeAll(appUser.getEmail());
             updated = true;
         }
 
@@ -183,6 +191,7 @@ public class AuthService {
         validatePassword(newPassword);
         appUser.setPassword(passwordEncoder.encode(newPassword));
         appUserRepository.save(appUser);
+        refreshTokenService.revokeAll(appUser.getEmail());
     }
 
     /** Usuwa konto razem z planami (prawo do usunięcia danych, wymóg Google Play). */
@@ -190,6 +199,9 @@ public class AuthService {
     public void deleteAccount(String email) {
         appUserRepository.findByEmail(normalizeEmail(email)).ifPresent(user -> {
             savedPlanRepository.deleteByUser(user);
+            passwordResetTokenRepository.deleteByEmail(user.getEmail());
+            refreshTokenService.revokeAll(user.getEmail());
+            calendarConnectionRepository.deleteByUserEmail(user.getEmail());
             appUserRepository.delete(user);
         });
     }

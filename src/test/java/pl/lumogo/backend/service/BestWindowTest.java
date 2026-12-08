@@ -58,16 +58,49 @@ class BestWindowTest {
     }
 
     @Test
+    void lumoRecommendationUsesCalculatedWeatherWindow() {
+        RestTemplate rest = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rest).build();
+        server.expect(requestTo(containsString("start_date=2026-11-10")))
+            .andRespond(withSuccess(forecast(3600), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(containsString("air-quality"))).andRespond(withServerError());
+
+        var recommendation = service(rest, "2026-11-09T10:00:00Z")
+            .getLumoRecommendation(50.0, 19.9, DAY, 90);
+
+        assertThat(recommendation.start).isEqualTo("14:00");
+        assertThat(recommendation.end).isEqualTo("15:30");
+        assertThat(recommendation.recommendation)
+            .contains("14:00", "15:30", "12.0°C", "0%")
+            .contains(recommendation.scoreCategory.toLowerCase(java.util.Locale.ROOT));
+        server.verify();
+    }
+
+    @Test
     void todaySkipsHoursThatAlreadyPassed() {
         RestTemplate rest = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(rest).build();
         server.expect(requestTo(containsString("forecast"))).andRespond(withSuccess(forecast(3600), MediaType.APPLICATION_JSON));
         server.expect(requestTo(containsString("air-quality"))).andRespond(withServerError());
 
-        // 15:20 UTC = 16:20 czasu lokalnego: 14:00 i 15:00 już minęły
+        // 15:20 UTC = 16:20 czasu lokalnego: slot 16:00 już się rozpoczął
         var window = service(rest, "2026-11-10T15:20:00Z").findBestWindow(50.0, 19.9, DAY, 30);
 
-        assertThat(window.start).isEqualTo("16:00");
+        assertThat(window.start).isEqualTo("17:00");
+    }
+
+    @Test
+    void todayDoesNotRecommendAnHourThatStartedBeforeCurrentMinute() {
+        RestTemplate rest = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rest).build();
+        server.expect(requestTo(containsString("forecast"))).andRespond(withSuccess(forecast(3600), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(containsString("air-quality"))).andRespond(withServerError());
+
+        // 13:53 UTC = 14:53 czasu lokalnego: okno od 14:00 jest już rozpoczęte i nie może być rekomendowane
+        var window = service(rest, "2026-11-10T13:53:00Z").findBestWindow(50.0, 19.9, DAY, 30);
+
+        assertThat(window.start).isEqualTo("15:00");
+        server.verify();
     }
 
     @Test

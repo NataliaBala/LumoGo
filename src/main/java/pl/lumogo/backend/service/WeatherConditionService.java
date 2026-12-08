@@ -14,6 +14,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Month;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 @Service
 public class WeatherConditionService {
@@ -22,6 +25,7 @@ public class WeatherConditionService {
     private static final double DEFAULT_LONGITUDE = 21.0122;
     private static final String WEATHER_URL = "https://api.open-meteo.com/v1/forecast";
     private static final String AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
+    private static final int FORECAST_DAYS = 7;
 
     /** Najwcześniejsza i najpóźniejsza godzina, w której okno może się zaczynać / kończyć. */
     static final int FIRST_START_HOUR = 6;
@@ -95,7 +99,7 @@ public class WeatherConditionService {
                 aqi == null ? 80 : calculateAqiScore(aqi));
             double rainProbability = hourly.path("precipitation_probability").path(i).asDouble(0);
             scores[hour] = (int) Math.round(base * (1 - 0.7 * rainProbability / 100.0));
-            usable[hour] = !time.isBefore(localNow.withMinute(0).withSecond(0).withNano(0));
+            usable[hour] = !time.isBefore(localNow);
         }
 
         int bestStart = -1;
@@ -136,6 +140,15 @@ public class WeatherConditionService {
             lat,
             lon
         );
+    }
+
+    public LumoRecommendationResponse getLumoRecommendation(Double latitude, Double longitude, LocalDate date, int durationMinutes) {
+        BestWindowResponse window = findBestWindow(latitude, longitude, date, durationMinutes);
+        String recommendation = "Lumo poleca aktywność od " + window.start + " do " + window.end
+            + ". Warunki: " + window.scoreCategory.toLowerCase(Locale.ROOT) + " (" + window.score + "/100), "
+            + "temperatura " + window.temperatureC + "°C, wiatr " + window.windSpeedKmh + " km/h i "
+            + window.precipitationProbability + "% szansy opadów.";
+        return new LumoRecommendationResponse(window, recommendation);
     }
 
     private static int indexOfHour(JsonNode times, int hour) {
@@ -201,6 +214,61 @@ public class WeatherConditionService {
             lat,
             lon
         );
+    }
+
+    public WeatherForecastResponse getWeatherForecast(Double latitude, Double longitude) {
+        double lat = latitude != null ? latitude : DEFAULT_LATITUDE;
+        double lon = longitude != null ? longitude : DEFAULT_LONGITUDE;
+        JsonNode weather = fetchJson(WEATHER_URL + "?latitude=" + lat + "&longitude=" + lon
+            + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
+            + "sunrise,sunset,wind_speed_10m_max&wind_speed_unit=kmh&timezone=auto&forecast_days=7");
+        JsonNode daily = weather.path("daily");
+        JsonNode dates = daily.path("time");
+        JsonNode weatherCodes = daily.path("weather_code");
+        JsonNode maxTemperatures = daily.path("temperature_2m_max");
+        JsonNode minTemperatures = daily.path("temperature_2m_min");
+        JsonNode precipitationProbabilities = daily.path("precipitation_probability_max");
+        JsonNode sunrises = daily.path("sunrise");
+        JsonNode sunsets = daily.path("sunset");
+        JsonNode maxWindSpeeds = daily.path("wind_speed_10m_max");
+
+        if (!dates.isArray() || dates.size() != FORECAST_DAYS
+            || !hasValues(weatherCodes, dates.size())
+            || !hasValues(maxTemperatures, dates.size())
+            || !hasValues(minTemperatures, dates.size())
+            || !hasValues(precipitationProbabilities, dates.size())
+            || !hasValues(sunrises, dates.size())
+            || !hasValues(sunsets, dates.size())
+            || !hasValues(maxWindSpeeds, dates.size())) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Incomplete weather forecast data");
+        }
+
+        List<DailyForecast> forecasts = new ArrayList<>(dates.size());
+        for (int i = 0; i < dates.size(); i++) {
+            forecasts.add(new DailyForecast(
+                dates.get(i).asText(),
+                weatherCodes.get(i).asInt(),
+                round(maxTemperatures.get(i).asDouble(), 1),
+                round(minTemperatures.get(i).asDouble(), 1),
+                precipitationProbabilities.get(i).asInt(),
+                sunrises.get(i).asText(),
+                sunsets.get(i).asText(),
+                round(maxWindSpeeds.get(i).asDouble(), 1)
+            ));
+        }
+        return new WeatherForecastResponse(lat, lon, forecasts);
+    }
+
+    private static boolean hasValues(JsonNode values, int expectedSize) {
+        if (!values.isArray() || values.size() != expectedSize) {
+            return false;
+        }
+        for (JsonNode value : values) {
+            if (value.isNull() || value.isMissingNode()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private JsonNode fetchJson(String url) {
@@ -321,6 +389,41 @@ public class WeatherConditionService {
         return Math.round(value * factor) / factor;
     }
 
+    public static class WeatherForecastResponse {
+        public final double latitude;
+        public final double longitude;
+        public final List<DailyForecast> forecast;
+
+        public WeatherForecastResponse(double latitude, double longitude, List<DailyForecast> forecast) {
+            this.latitude = latitude;
+            this.longitude = longitude;
+            this.forecast = forecast;
+        }
+    }
+
+    public static class DailyForecast {
+        public final String date;
+        public final int weatherCode;
+        public final double maxTemperatureC;
+        public final double minTemperatureC;
+        public final int precipitationProbabilityMax;
+        public final String sunrise;
+        public final String sunset;
+        public final double windSpeedMaxKmh;
+
+        public DailyForecast(String date, int weatherCode, double maxTemperatureC, double minTemperatureC,
+                             int precipitationProbabilityMax, String sunrise, String sunset, double windSpeedMaxKmh) {
+            this.date = date;
+            this.weatherCode = weatherCode;
+            this.maxTemperatureC = maxTemperatureC;
+            this.minTemperatureC = minTemperatureC;
+            this.precipitationProbabilityMax = precipitationProbabilityMax;
+            this.sunrise = sunrise;
+            this.sunset = sunset;
+            this.windSpeedMaxKmh = windSpeedMaxKmh;
+        }
+    }
+
     public static class BestWindowResponse {
         public final String date;
         public final String start;
@@ -350,6 +453,17 @@ public class WeatherConditionService {
             this.aqi = aqi;
             this.latitude = latitude;
             this.longitude = longitude;
+        }
+    }
+
+    public static class LumoRecommendationResponse extends BestWindowResponse {
+        public final String recommendation;
+
+        public LumoRecommendationResponse(BestWindowResponse window, String recommendation) {
+            super(window.date, window.start, window.end, window.durationMinutes, window.score, window.scoreCategory,
+                window.temperatureC, window.windSpeedKmh, window.precipitationProbability, window.aqi,
+                window.latitude, window.longitude);
+            this.recommendation = recommendation;
         }
     }
 
