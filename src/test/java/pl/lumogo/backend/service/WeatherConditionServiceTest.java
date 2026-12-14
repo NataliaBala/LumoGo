@@ -26,10 +26,12 @@ class WeatherConditionServiceTest {
                 {"current":{"time":"2026-11-09T14:00","us_aqi":31}}
                 """, MediaType.APPLICATION_JSON));
 
-        var result = new WeatherConditionService(rest).getTodayConditions(50.06, 19.94);
+        var result = new WeatherConditionService(rest).getTodayConditions(50.06, 19.94, TemperatureUnit.F);
 
         assertThat(result.date).isEqualTo("2026-11-09");
         assertThat(result.temperatureC).isEqualTo(12.3);
+        assertThat(result.temperature).isEqualTo(54.1);
+        assertThat(result.temperatureUnit).isEqualTo("F");
         assertThat(result.humidity).isEqualTo(55.0);
         assertThat(result.windSpeedKmh).isEqualTo(7.2);
         assertThat(result.aqi).isEqualTo(31);
@@ -56,7 +58,7 @@ class WeatherConditionServiceTest {
                 }}
                 """, MediaType.APPLICATION_JSON));
 
-        var result = new WeatherConditionService(rest).getWeatherForecast(50.06, 19.94);
+        var result = new WeatherConditionService(rest).getWeatherForecast(50.06, 19.94, TemperatureUnit.F);
 
         assertThat(result.latitude).isEqualTo(50.06);
         assertThat(result.longitude).isEqualTo(19.94);
@@ -65,6 +67,9 @@ class WeatherConditionServiceTest {
         assertThat(result.forecast.get(0).weatherCode).isEqualTo(3);
         assertThat(result.forecast.get(0).maxTemperatureC).isEqualTo(12.3);
         assertThat(result.forecast.get(0).minTemperatureC).isEqualTo(5.0);
+        assertThat(result.temperatureUnit).isEqualTo("F");
+        assertThat(result.forecast.get(0).maxTemperature).isEqualTo(54.1);
+        assertThat(result.forecast.get(0).minTemperature).isEqualTo(41.0);
         assertThat(result.forecast.get(0).precipitationProbabilityMax).isEqualTo(20);
         assertThat(result.forecast.get(0).sunrise).isEqualTo("2026-11-09T07:00");
         assertThat(result.forecast.get(0).sunset).isEqualTo("2026-11-09T16:00");

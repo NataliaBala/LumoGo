@@ -142,13 +142,39 @@ public class WeatherConditionService {
         );
     }
 
+    public BestWindowResponse findBestWindow(Double latitude, Double longitude, LocalDate date, int durationMinutes,
+                                             TemperatureUnit unit) {
+        BestWindowResponse celsius = findBestWindow(latitude, longitude, date, durationMinutes);
+        return celsius.withTemperatureUnit(unit, value -> round(value, 1));
+    }
+
     public LumoRecommendationResponse getLumoRecommendation(Double latitude, Double longitude, LocalDate date, int durationMinutes) {
         BestWindowResponse window = findBestWindow(latitude, longitude, date, durationMinutes);
-        String recommendation = "Lumo poleca aktywność od " + window.start + " do " + window.end
-            + ". Warunki: " + window.scoreCategory.toLowerCase(Locale.ROOT) + " (" + window.score + "/100), "
-            + "temperatura " + window.temperatureC + "°C, wiatr " + window.windSpeedKmh + " km/h i "
-            + window.precipitationProbability + "% szansy opadów.";
+        return recommendation(window);
+    }
+
+    public LumoRecommendationResponse getLumoRecommendation(Double latitude, Double longitude, LocalDate date,
+                                                            int durationMinutes, TemperatureUnit unit) {
+        return recommendation(findBestWindow(latitude, longitude, date, durationMinutes, unit));
+    }
+
+    private LumoRecommendationResponse recommendation(BestWindowResponse window) {
+        String recommendation = "Lumo recommends an activity from " + window.start + " to " + window.end
+            + ". Conditions: " + englishScoreCategory(window.scoreCategory) + " (" + window.score + "/100), "
+            + "temperature " + window.temperature + TemperatureUnit.valueOf(window.temperatureUnit).symbol()
+            + ", wind " + window.windSpeedKmh + " km/h, and " + window.precipitationProbability + "% chance of rain.";
         return new LumoRecommendationResponse(window, recommendation);
+    }
+
+    private static String englishScoreCategory(String category) {
+        return switch (category) {
+            case "Bardzo dobre" -> "very good";
+            case "Dobre" -> "good";
+            case "Umiarkowane" -> "moderate";
+            case "Słabe" -> "poor";
+            case "Bardzo słabe" -> "very poor";
+            default -> throw new IllegalArgumentException("Unknown weather score category: " + category);
+        };
     }
 
     private static int indexOfHour(JsonNode times, int hour) {
@@ -216,6 +242,12 @@ public class WeatherConditionService {
         );
     }
 
+    public WeatherConditionResponse getTodayConditions(Double latitude, Double longitude, TemperatureUnit unit) {
+        WeatherConditionResponse celsius = getTodayConditions(latitude, longitude);
+        double temperature = round(unit.convertFromCelsius(celsius.temperatureC), 1);
+        return new WeatherConditionResponse(celsius, unit, temperature);
+    }
+
     public WeatherForecastResponse getWeatherForecast(Double latitude, Double longitude) {
         double lat = latitude != null ? latitude : DEFAULT_LATITUDE;
         double lon = longitude != null ? longitude : DEFAULT_LONGITUDE;
@@ -257,6 +289,11 @@ public class WeatherConditionService {
             ));
         }
         return new WeatherForecastResponse(lat, lon, forecasts);
+    }
+
+    public WeatherForecastResponse getWeatherForecast(Double latitude, Double longitude, TemperatureUnit unit) {
+        WeatherForecastResponse celsius = getWeatherForecast(latitude, longitude);
+        return new WeatherForecastResponse(celsius.latitude, celsius.longitude, celsius.forecast, unit);
     }
 
     private static boolean hasValues(JsonNode values, int expectedSize) {
@@ -393,11 +430,19 @@ public class WeatherConditionService {
         public final double latitude;
         public final double longitude;
         public final List<DailyForecast> forecast;
+        public final String temperatureUnit;
 
         public WeatherForecastResponse(double latitude, double longitude, List<DailyForecast> forecast) {
+            this(latitude, longitude, forecast, TemperatureUnit.C);
+        }
+
+        public WeatherForecastResponse(double latitude, double longitude, List<DailyForecast> forecast, TemperatureUnit unit) {
             this.latitude = latitude;
             this.longitude = longitude;
-            this.forecast = forecast;
+            this.forecast = forecast.stream()
+                .map(item -> item.withTemperatureUnit(unit, WeatherConditionService::roundToOneDecimal))
+                .toList();
+            this.temperatureUnit = unit.name();
         }
     }
 
@@ -406,6 +451,9 @@ public class WeatherConditionService {
         public final int weatherCode;
         public final double maxTemperatureC;
         public final double minTemperatureC;
+        public final double maxTemperature;
+        public final double minTemperature;
+        public final String temperatureUnit;
         public final int precipitationProbabilityMax;
         public final String sunrise;
         public final String sunset;
@@ -413,14 +461,30 @@ public class WeatherConditionService {
 
         public DailyForecast(String date, int weatherCode, double maxTemperatureC, double minTemperatureC,
                              int precipitationProbabilityMax, String sunrise, String sunset, double windSpeedMaxKmh) {
+            this(date, weatherCode, maxTemperatureC, minTemperatureC, precipitationProbabilityMax, sunrise, sunset,
+                windSpeedMaxKmh, TemperatureUnit.C, maxTemperatureC, minTemperatureC);
+        }
+
+        private DailyForecast(String date, int weatherCode, double maxTemperatureC, double minTemperatureC,
+                              int precipitationProbabilityMax, String sunrise, String sunset, double windSpeedMaxKmh,
+                              TemperatureUnit unit, double maxTemperature, double minTemperature) {
             this.date = date;
             this.weatherCode = weatherCode;
             this.maxTemperatureC = maxTemperatureC;
             this.minTemperatureC = minTemperatureC;
+            this.maxTemperature = maxTemperature;
+            this.minTemperature = minTemperature;
+            this.temperatureUnit = unit.name();
             this.precipitationProbabilityMax = precipitationProbabilityMax;
             this.sunrise = sunrise;
             this.sunset = sunset;
             this.windSpeedMaxKmh = windSpeedMaxKmh;
+        }
+
+        private DailyForecast withTemperatureUnit(TemperatureUnit unit, java.util.function.DoubleUnaryOperator round) {
+            return new DailyForecast(date, weatherCode, maxTemperatureC, minTemperatureC, precipitationProbabilityMax,
+                sunrise, sunset, windSpeedMaxKmh, unit, round.applyAsDouble(unit.convertFromCelsius(maxTemperatureC)),
+                round.applyAsDouble(unit.convertFromCelsius(minTemperatureC)));
         }
     }
 
@@ -432,6 +496,8 @@ public class WeatherConditionService {
         public final int score;
         public final String scoreCategory;
         public final double temperatureC;
+        public final double temperature;
+        public final String temperatureUnit;
         public final double windSpeedKmh;
         public final int precipitationProbability;
         public final Integer aqi;
@@ -441,6 +507,14 @@ public class WeatherConditionService {
         public BestWindowResponse(String date, String start, String end, int durationMinutes, int score, String scoreCategory,
                                   double temperatureC, double windSpeedKmh, int precipitationProbability, Integer aqi,
                                   double latitude, double longitude) {
+            this(date, start, end, durationMinutes, score, scoreCategory, temperatureC, temperatureC,
+                TemperatureUnit.C, windSpeedKmh, precipitationProbability, aqi, latitude, longitude);
+        }
+
+        private BestWindowResponse(String date, String start, String end, int durationMinutes, int score,
+                                   String scoreCategory, double temperatureC, double temperature,
+                                   TemperatureUnit unit, double windSpeedKmh, int precipitationProbability, Integer aqi,
+                                   double latitude, double longitude) {
             this.date = date;
             this.start = start;
             this.end = end;
@@ -448,11 +522,27 @@ public class WeatherConditionService {
             this.score = score;
             this.scoreCategory = scoreCategory;
             this.temperatureC = temperatureC;
+            this.temperature = temperature;
+            this.temperatureUnit = unit.name();
             this.windSpeedKmh = windSpeedKmh;
             this.precipitationProbability = precipitationProbability;
             this.aqi = aqi;
             this.latitude = latitude;
             this.longitude = longitude;
+        }
+
+        private BestWindowResponse(BestWindowResponse celsius, TemperatureUnit unit, double convertedTemperature) {
+            this(celsius.date, celsius.start, celsius.end, celsius.durationMinutes, celsius.score,
+                celsius.scoreCategory, celsius.temperatureC, convertedTemperature, unit, celsius.windSpeedKmh,
+                celsius.precipitationProbability, celsius.aqi, celsius.latitude, celsius.longitude);
+        }
+
+        private BestWindowResponse withTemperatureUnit(TemperatureUnit unit,
+                                                       java.util.function.DoubleUnaryOperator round) {
+            if (unit == TemperatureUnit.C) {
+                return this;
+            }
+            return new BestWindowResponse(this, unit, round.applyAsDouble(unit.convertFromCelsius(temperatureC)));
         }
     }
 
@@ -460,9 +550,7 @@ public class WeatherConditionService {
         public final String recommendation;
 
         public LumoRecommendationResponse(BestWindowResponse window, String recommendation) {
-            super(window.date, window.start, window.end, window.durationMinutes, window.score, window.scoreCategory,
-                window.temperatureC, window.windSpeedKmh, window.precipitationProbability, window.aqi,
-                window.latitude, window.longitude);
+            super(window, TemperatureUnit.valueOf(window.temperatureUnit), window.temperature);
             this.recommendation = recommendation;
         }
     }
@@ -470,6 +558,8 @@ public class WeatherConditionService {
     public static class WeatherConditionResponse {
         public final String date;
         public final double temperatureC;
+        public final double temperature;
+        public final String temperatureUnit;
         public final double windSpeedKmh;
         public final double humidity;
         public final int aqi;
@@ -479,8 +569,17 @@ public class WeatherConditionService {
         public final double longitude;
 
         public WeatherConditionResponse(String date, double temperatureC, double windSpeedKmh, double humidity, int aqi, int score, String scoreCategory, double latitude, double longitude) {
+            this(date, temperatureC, temperatureC, TemperatureUnit.C, windSpeedKmh, humidity, aqi, score,
+                scoreCategory, latitude, longitude);
+        }
+
+        private WeatherConditionResponse(String date, double temperatureC, double temperature,
+                                         TemperatureUnit unit, double windSpeedKmh, double humidity, int aqi,
+                                         int score, String scoreCategory, double latitude, double longitude) {
             this.date = date;
             this.temperatureC = temperatureC;
+            this.temperature = temperature;
+            this.temperatureUnit = unit.name();
             this.windSpeedKmh = windSpeedKmh;
             this.humidity = humidity;
             this.aqi = aqi;
@@ -489,5 +588,14 @@ public class WeatherConditionService {
             this.latitude = latitude;
             this.longitude = longitude;
         }
+
+        private WeatherConditionResponse(WeatherConditionResponse celsius, TemperatureUnit unit, double temperature) {
+            this(celsius.date, celsius.temperatureC, temperature, unit, celsius.windSpeedKmh, celsius.humidity,
+                celsius.aqi, celsius.score, celsius.scoreCategory, celsius.latitude, celsius.longitude);
+        }
+    }
+
+    private static double roundToOneDecimal(double value) {
+        return Math.round(value * 10.0) / 10.0;
     }
 }

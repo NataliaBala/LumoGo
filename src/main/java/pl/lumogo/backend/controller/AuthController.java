@@ -19,12 +19,14 @@ import org.springframework.web.bind.annotation.RestController;
 import pl.lumogo.backend.dto.AuthResponse;
 import pl.lumogo.backend.dto.ChangePasswordRequest;
 import pl.lumogo.backend.dto.ForgotPasswordRequest;
+import pl.lumogo.backend.dto.GoogleAuthRequest;
 import pl.lumogo.backend.dto.LoginRequest;
 import pl.lumogo.backend.dto.RegisterRequest;
 import pl.lumogo.backend.dto.RefreshTokenRequest;
 import pl.lumogo.backend.dto.ResetPasswordRequest;
 import pl.lumogo.backend.dto.UpdateProfileRequest;
 import pl.lumogo.backend.service.AuthService;
+import pl.lumogo.backend.service.GoogleAuthService;
 import pl.lumogo.backend.service.PasswordResetService;
 import pl.lumogo.backend.service.RefreshTokenService;
 
@@ -34,12 +36,15 @@ import pl.lumogo.backend.service.RefreshTokenService;
 public class AuthController {
 
     private final AuthService authService;
+    private final GoogleAuthService googleAuthService;
     private final PasswordResetService passwordResetService;
     private final RefreshTokenService refreshTokenService;
 
-    public AuthController(AuthService authService, PasswordResetService passwordResetService,
+    public AuthController(AuthService authService, GoogleAuthService googleAuthService,
+                          PasswordResetService passwordResetService,
                           RefreshTokenService refreshTokenService) {
         this.authService = authService;
+        this.googleAuthService = googleAuthService;
         this.passwordResetService = passwordResetService;
         this.refreshTokenService = refreshTokenService;
     }
@@ -60,6 +65,16 @@ public class AuthController {
     @ApiResponse(responseCode = "401", description = "Nieprawidłowy e-mail lub hasło (code: INVALID_CREDENTIALS)")
     public ResponseEntity<AuthResponse> login(@RequestBody @Validated LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/google")
+    @Operation(summary = "Logowanie lub rejestracja przez Google",
+        description = "Przyjmuje Google ID token; istniejące konto o zweryfikowanym adresie e-mail zostaje zalogowane zamiast duplikowania.")
+    @ApiResponse(responseCode = "200", description = "Użytkownik zalogowany lub zarejestrowany")
+    @ApiResponse(responseCode = "401", description = "Google ID token nieprawidłowy lub niezweryfikowany")
+    @ApiResponse(responseCode = "409", description = "Adres e-mail jest już zajęty podczas równoległej rejestracji")
+    public ResponseEntity<AuthResponse> google(@RequestBody GoogleAuthRequest request) {
+        return ResponseEntity.ok(googleAuthService.signInOrRegister(request.idToken()));
     }
 
     @PostMapping("/forgot-password")

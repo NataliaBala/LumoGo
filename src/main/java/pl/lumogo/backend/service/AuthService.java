@@ -11,6 +11,7 @@ import pl.lumogo.backend.dto.RegisterRequest;
 import pl.lumogo.backend.dto.UpdateProfileRequest;
 import pl.lumogo.backend.model.AppUser;
 import pl.lumogo.backend.repository.AppUserRepository;
+import pl.lumogo.backend.repository.ActivityLogRepository;
 import pl.lumogo.backend.repository.CalendarConnectionRepository;
 import pl.lumogo.backend.repository.PasswordResetTokenRepository;
 import pl.lumogo.backend.repository.SavedPlanRepository;
@@ -27,6 +28,7 @@ public class AuthService {
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final RefreshTokenService refreshTokenService;
     private final CalendarConnectionRepository calendarConnectionRepository;
+    private final ActivityLogRepository activityLogRepository;
 
     public AuthService(AppUserRepository appUserRepository,
                        PasswordEncoder passwordEncoder,
@@ -34,11 +36,13 @@ public class AuthService {
                        SavedPlanRepository savedPlanRepository,
                        PasswordResetTokenRepository passwordResetTokenRepository,
                        RefreshTokenService refreshTokenService,
-                       CalendarConnectionRepository calendarConnectionRepository) {
+                       CalendarConnectionRepository calendarConnectionRepository,
+                       ActivityLogRepository activityLogRepository) {
         this.savedPlanRepository = savedPlanRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.refreshTokenService = refreshTokenService;
         this.calendarConnectionRepository = calendarConnectionRepository;
+        this.activityLogRepository = activityLogRepository;
         this.appUserRepository = appUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
@@ -198,6 +202,7 @@ public class AuthService {
     @org.springframework.transaction.annotation.Transactional
     public void deleteAccount(String email) {
         appUserRepository.findByEmail(normalizeEmail(email)).ifPresent(user -> {
+            activityLogRepository.deleteByUser(user);
             savedPlanRepository.deleteByUser(user);
             passwordResetTokenRepository.deleteByEmail(user.getEmail());
             refreshTokenService.revokeAll(user.getEmail());

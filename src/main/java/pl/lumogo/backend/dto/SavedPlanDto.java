@@ -16,11 +16,17 @@ public record SavedPlanDto(
     String startTime,
     String endTime,
     LocalDate plannedDate,
-    LocalDateTime createdAt
+    LocalDateTime createdAt,
+    boolean completed
 ) {
     public static SavedPlanDto from(SavedPlan plan) {
+        return from(plan, false);
+    }
+
+    public static SavedPlanDto from(SavedPlan plan, boolean completed) {
         return new SavedPlanDto(plan.getId(), plan.getUser().getId(), plan.getActivityEmoji(), plan.getActivityLabel(),
-            plan.getDateLabel(), plan.getStartTime(), plan.getEndTime(), plan.getPlannedDate(), plan.getCreatedAt());
+            plan.getDateLabel(), plan.getStartTime(), plan.getEndTime(), plan.getPlannedDate(), plan.getCreatedAt(),
+            completed);
     }
 
     @Schema(description = "Nowy plan; użytkownik jest brany z tokena (userId w treści jest ignorowane)")

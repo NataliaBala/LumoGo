@@ -1,6 +1,8 @@
 package pl.lumogo.backend.controller;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -14,6 +16,8 @@ import pl.lumogo.backend.service.WeatherConditionService.WeatherConditionRespons
 import pl.lumogo.backend.service.WeatherConditionService.BestWindowResponse;
 import pl.lumogo.backend.service.WeatherConditionService.LumoRecommendationResponse;
 import pl.lumogo.backend.service.WeatherConditionService.WeatherForecastResponse;
+import pl.lumogo.backend.service.PreferencesService;
+import pl.lumogo.backend.service.TemperatureUnit;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
 
@@ -23,9 +27,12 @@ import java.time.LocalDate;
 public class WeatherConditionController {
 
     private final WeatherConditionService weatherConditionService;
+    private final PreferencesService preferencesService;
 
-    public WeatherConditionController(WeatherConditionService weatherConditionService) {
+    public WeatherConditionController(WeatherConditionService weatherConditionService,
+                                      PreferencesService preferencesService) {
         this.weatherConditionService = weatherConditionService;
+        this.preferencesService = preferencesService;
     }
 
     @GetMapping("/conditions/today")
@@ -33,9 +40,13 @@ public class WeatherConditionController {
     @ApiResponse(responseCode = "200", description = "Warunki pogodowe pobrane pomyślnie")
     public ResponseEntity<WeatherConditionResponse> getTodayConditions(
         @RequestParam(required = false) @Parameter(description = "Szerokość geograficzna (domyślnie 52.2297 - Warszawa)") Double lat,
-        @RequestParam(required = false) @Parameter(description = "Długość geograficzna (domyślnie 21.0122 - Warszawa)") Double lon
+        @RequestParam(required = false) @Parameter(description = "Długość geograficzna (domyślnie 21.0122 - Warszawa)") Double lon,
+        @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt
     ) {
-        return ResponseEntity.ok(weatherConditionService.getTodayConditions(lat, lon));
+        TemperatureUnit unit = temperatureUnit(jwt);
+        return ResponseEntity.ok(unit == TemperatureUnit.C
+            ? weatherConditionService.getTodayConditions(lat, lon)
+            : weatherConditionService.getTodayConditions(lat, lon, unit));
     }
 
     @GetMapping("/weather/forecast")
@@ -44,9 +55,13 @@ public class WeatherConditionController {
     @ApiResponse(responseCode = "503", description = "Prognoza niedostępna")
     public ResponseEntity<WeatherForecastResponse> getWeatherForecast(
         @RequestParam(required = false) @Parameter(description = "Szerokość geograficzna (domyślnie Warszawa)") Double lat,
-        @RequestParam(required = false) @Parameter(description = "Długość geograficzna (domyślnie Warszawa)") Double lon
+        @RequestParam(required = false) @Parameter(description = "Długość geograficzna (domyślnie Warszawa)") Double lon,
+        @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt
     ) {
-        return ResponseEntity.ok(weatherConditionService.getWeatherForecast(lat, lon));
+        TemperatureUnit unit = temperatureUnit(jwt);
+        return ResponseEntity.ok(unit == TemperatureUnit.C
+            ? weatherConditionService.getWeatherForecast(lat, lon)
+            : weatherConditionService.getWeatherForecast(lat, lon, unit));
     }
 
     @GetMapping("/conditions/best-window")
@@ -60,9 +75,13 @@ public class WeatherConditionController {
         @RequestParam(required = false) @Parameter(description = "Szerokość geograficzna (domyślnie Warszawa)") Double lat,
         @RequestParam(required = false) @Parameter(description = "Długość geograficzna (domyślnie Warszawa)") Double lon,
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Parameter(description = "Dzień, np. 2026-11-10") LocalDate date,
-        @RequestParam(defaultValue = "30") @Parameter(description = "Długość aktywności w minutach (15-240)") int durationMinutes
+        @RequestParam(defaultValue = "30") @Parameter(description = "Długość aktywności w minutach (15-240)") int durationMinutes,
+        @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt
     ) {
-        return ResponseEntity.ok(weatherConditionService.findBestWindow(lat, lon, date, durationMinutes));
+        TemperatureUnit unit = temperatureUnit(jwt);
+        return ResponseEntity.ok(unit == TemperatureUnit.C
+            ? weatherConditionService.findBestWindow(lat, lon, date, durationMinutes)
+            : weatherConditionService.findBestWindow(lat, lon, date, durationMinutes, unit));
     }
 
     @GetMapping("/recommendations/lumo")
@@ -75,8 +94,16 @@ public class WeatherConditionController {
         @RequestParam(required = false) @Parameter(description = "Szerokość geograficzna (domyślnie Warszawa)") Double lat,
         @RequestParam(required = false) @Parameter(description = "Długość geograficzna (domyślnie Warszawa)") Double lon,
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Parameter(description = "Dzień, np. 2026-11-10") LocalDate date,
-        @RequestParam(defaultValue = "30") @Parameter(description = "Długość aktywności w minutach (15-240)") int durationMinutes
+        @RequestParam(defaultValue = "30") @Parameter(description = "Długość aktywności w minutach (15-240)") int durationMinutes,
+        @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt
     ) {
-        return ResponseEntity.ok(weatherConditionService.getLumoRecommendation(lat, lon, date, durationMinutes));
+        TemperatureUnit unit = temperatureUnit(jwt);
+        return ResponseEntity.ok(unit == TemperatureUnit.C
+            ? weatherConditionService.getLumoRecommendation(lat, lon, date, durationMinutes)
+            : weatherConditionService.getLumoRecommendation(lat, lon, date, durationMinutes, unit));
+    }
+
+    private TemperatureUnit temperatureUnit(Jwt jwt) {
+        return preferencesService.getTemperatureUnit(jwt == null ? null : jwt.getSubject());
     }
 }

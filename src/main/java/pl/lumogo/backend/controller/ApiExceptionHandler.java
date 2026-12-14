@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pl.lumogo.backend.dto.AuthResponse;
 import pl.lumogo.backend.service.EmailAlreadyUsedException;
+import pl.lumogo.backend.service.GoogleAuthNotConfiguredException;
+import pl.lumogo.backend.service.InvalidGoogleIdTokenException;
 import pl.lumogo.backend.service.UserNotFoundException;
 
 /** Jeden format błędów dla całego API: { status: "error", code, message }. */
@@ -25,6 +27,18 @@ public class ApiExceptionHandler {
     ResponseEntity<AuthResponse> invalidCredentials() {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(AuthResponse.error("INVALID_CREDENTIALS", "Nieprawidłowy e-mail lub hasło"));
+    }
+
+    @ExceptionHandler(InvalidGoogleIdTokenException.class)
+    ResponseEntity<AuthResponse> invalidGoogleIdToken() {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .body(AuthResponse.error("INVALID_GOOGLE_TOKEN", "Google ID token jest nieprawidłowy lub niezweryfikowany"));
+    }
+
+    @ExceptionHandler(GoogleAuthNotConfiguredException.class)
+    ResponseEntity<AuthResponse> googleAuthNotConfigured() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(AuthResponse.error("GOOGLE_AUTH_UNAVAILABLE", "Logowanie Google nie jest skonfigurowane"));
     }
 
     @ExceptionHandler(UserNotFoundException.class)

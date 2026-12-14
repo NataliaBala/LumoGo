@@ -101,15 +101,22 @@ class UserDataEndpointsTest {
         String token = register("prefs@example.com", "-");
         mvc.perform(get("/api/preferences").header("Authorization", bearer(token)))
             .andExpect(jsonPath("$.defaultDuration").value(30))
-            .andExpect(jsonPath("$.favoriteActivities").value(""));
+            .andExpect(jsonPath("$.favoriteActivities").value(""))
+            .andExpect(jsonPath("$.temperatureUnit").value("C"));
         mvc.perform(put("/api/preferences").header("Authorization", bearer(token)).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"defaultDuration\":45,\"favoriteActivities\":\"walking,running\"}"))
-            .andExpect(jsonPath("$.defaultDuration").value(45));
+                .content("{\"defaultDuration\":45,\"favoriteActivities\":\"walking,running\",\"temperatureUnit\":\"F\"}"))
+            .andExpect(jsonPath("$.defaultDuration").value(45))
+            .andExpect(jsonPath("$.temperatureUnit").value("F"));
         mvc.perform(get("/api/preferences").header("Authorization", bearer(token)))
-            .andExpect(jsonPath("$.favoriteActivities").value("walking,running"));
+            .andExpect(jsonPath("$.favoriteActivities").value("walking,running"))
+            .andExpect(jsonPath("$.temperatureUnit").value("F"));
         mvc.perform(put("/api/preferences").header("Authorization", bearer(token)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"defaultDuration\":5,\"favoriteActivities\":\"\"}"))
             .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/preferences").header("Authorization", bearer(token)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"defaultDuration\":30,\"favoriteActivities\":\"\",\"temperatureUnit\":\"K\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 
     @Test
@@ -134,6 +141,11 @@ class UserDataEndpointsTest {
     void deleteAccountRemovesUserAndPlans() throws Exception {
         String token = register("gone@example.com", "-");
         mvc.perform(post("/api/plans").header("Authorization", bearer(token)).contentType(MediaType.APPLICATION_JSON).content(PLAN))
+            .andExpect(status().isCreated());
+        mvc.perform(post("/api/activities").header("Authorization", bearer(token)).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"activityEmoji":"🏃","activityLabel":"Running","activityDate":"%s"}
+                    """.formatted(java.time.LocalDate.now())))
             .andExpect(status().isCreated());
         mvc.perform(delete("/api/auth/account").header("Authorization", bearer(token))).andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/profile").header("Authorization", bearer(token))).andExpect(status().isNotFound());

@@ -16,7 +16,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import pl.lumogo.backend.dto.ActivityLogDto;
 import pl.lumogo.backend.dto.SavedPlanDto;
+import pl.lumogo.backend.service.ActivityLogService;
 import pl.lumogo.backend.service.PlansService;
 
 import java.util.List;
@@ -28,9 +30,11 @@ import java.util.List;
 public class PlansController {
 
     private final PlansService plansService;
+    private final ActivityLogService activityLogService;
 
-    public PlansController(PlansService plansService) {
+    public PlansController(PlansService plansService, ActivityLogService activityLogService) {
         this.plansService = plansService;
+        this.activityLogService = activityLogService;
     }
 
     @GetMapping
@@ -46,6 +50,17 @@ public class PlansController {
     public ResponseEntity<SavedPlanDto> create(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
                                                @RequestBody SavedPlanDto.Create request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(plansService.create(jwt.getSubject(), request));
+    }
+
+    @PostMapping("/{planId}/complete")
+    @Operation(summary = "Potwierdź wykonanie zapisanego planu na Home")
+    @ApiResponse(responseCode = "201", description = "Wykonanie planu zapisane; ponowne potwierdzenie jest idempotentne")
+    @ApiResponse(responseCode = "404", description = "Plan nie istnieje lub nie należy do użytkownika")
+    public ResponseEntity<ActivityLogDto> complete(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
+                                                   @PathVariable Long planId,
+                                                   @RequestBody(required = false) ActivityLogDto.CompletePlan request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(activityLogService.completePlan(jwt.getSubject(), planId, request));
     }
 
     @DeleteMapping("/{planId}")

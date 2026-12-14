@@ -32,6 +32,7 @@ public class SecurityConfig {
                     "/api/test",
                     "/api/auth/register",
                     "/api/auth/login",
+                    "/api/auth/google",
                     "/api/auth/forgot-password",
                     "/api/auth/reset-password",
                     "/api/auth/refresh",

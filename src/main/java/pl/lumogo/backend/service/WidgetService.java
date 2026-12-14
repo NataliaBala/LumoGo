@@ -1,11 +1,17 @@
 package pl.lumogo.backend.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import pl.lumogo.backend.dto.WidgetStatusResponse;
+import pl.lumogo.backend.repository.ActivityLogRepository;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class WidgetService {
@@ -31,20 +37,50 @@ public class WidgetService {
         "Dodaj notatkę do swojego planu"
     );
 
+    private final ActivityLogRepository activities;
+    private final Clock clock;
+
+    @Autowired
+    public WidgetService(ActivityLogRepository activities) {
+        this(activities, Clock.systemDefaultZone());
+    }
+
+    WidgetService(ActivityLogRepository activities, Clock clock) {
+        this.activities = activities;
+        this.clock = clock;
+    }
+
     public WidgetStatusResponse getWidgetStatus(String email) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(clock);
         String nextReminder = now.plusHours(3).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         int variation = Math.abs((email == null ? 0 : email.hashCode())) % MOTIVATION_MESSAGES.size();
+        LocalDate today = LocalDate.now(clock);
+        int streakDays = calculateStreakDays(activities.findDistinctActivityDates(email, today), today);
 
         return new WidgetStatusResponse(
             "success",
             MOTIVATION_MESSAGES.get((now.getDayOfYear() + variation) % MOTIVATION_MESSAGES.size()),
             NOTIFICATIONS.get((now.getHour() + variation) % NOTIFICATIONS.size()),
             nextReminder,
-            1 + ((now.getDayOfMonth() + variation) % 7),
+            streakDays,
             SUGGESTIONS,
             true,
             email == null ? null : email.trim().toLowerCase()
         );
+    }
+
+    static int calculateStreakDays(List<LocalDate> activityDates, LocalDate today) {
+        Set<LocalDate> dates = new HashSet<>(activityDates);
+        LocalDate currentDay = dates.contains(today) ? today : today.minusDays(1);
+        if (!dates.contains(currentDay)) {
+            return 0;
+        }
+
+        int streak = 0;
+        while (dates.contains(currentDay)) {
+            streak++;
+            currentDay = currentDay.minusDays(1);
+        }
+        return streak;
     }
 }

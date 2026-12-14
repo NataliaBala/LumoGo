@@ -34,13 +34,25 @@ public class PreferencesService {
         AppUser user = user(email);
         user.setDefaultDuration(request.defaultDuration());
         user.setFavoriteActivities(activities);
+        if (request.temperatureUnit() != null) {
+            user.setTemperatureUnit(TemperatureUnit.fromPreference(request.temperatureUnit()).name());
+        }
         return toDto(users.save(user));
+    }
+
+    @Transactional(readOnly = true)
+    public TemperatureUnit getTemperatureUnit(String email) {
+        if (email == null || email.isBlank()) {
+            return TemperatureUnit.C;
+        }
+        return TemperatureUnit.fromPreference(user(email).getTemperatureUnit());
     }
 
     private static PreferencesDto toDto(AppUser user) {
         return new PreferencesDto(
             user.getDefaultDuration() == null ? DEFAULT_DURATION : user.getDefaultDuration(),
-            user.getFavoriteActivities() == null ? "" : user.getFavoriteActivities());
+            user.getFavoriteActivities() == null ? "" : user.getFavoriteActivities(),
+            TemperatureUnit.fromPreference(user.getTemperatureUnit()).name());
     }
 
     private AppUser user(String email) {

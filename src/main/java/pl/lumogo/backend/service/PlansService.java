@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pl.lumogo.backend.dto.SavedPlanDto;
 import pl.lumogo.backend.model.AppUser;
 import pl.lumogo.backend.model.SavedPlan;
+import pl.lumogo.backend.repository.ActivityLogRepository;
 import pl.lumogo.backend.repository.AppUserRepository;
 import pl.lumogo.backend.repository.SavedPlanRepository;
 
@@ -20,15 +21,23 @@ public class PlansService {
 
     private final SavedPlanRepository plans;
     private final AppUserRepository users;
+    private final ActivityLogRepository activities;
 
-    public PlansService(SavedPlanRepository plans, AppUserRepository users) {
+    public PlansService(SavedPlanRepository plans, AppUserRepository users, ActivityLogRepository activities) {
         this.plans = plans;
         this.users = users;
+        this.activities = activities;
     }
 
     @Transactional(readOnly = true)
     public List<SavedPlanDto> list(String email) {
-        return plans.findByUserOrderByPlannedDateAscStartTimeAsc(user(email)).stream().map(SavedPlanDto::from).toList();
+        AppUser user = user(email);
+        java.util.Set<Long> completedPlanIds = activities.findByUserAndSourcePlanIdIsNotNull(user).stream()
+            .map(activity -> activity.getSourcePlanId())
+            .collect(java.util.stream.Collectors.toSet());
+        return plans.findByUserOrderByPlannedDateAscStartTimeAsc(user).stream()
+            .map(plan -> SavedPlanDto.from(plan, completedPlanIds.contains(plan.getId())))
+            .toList();
     }
 
     @Transactional

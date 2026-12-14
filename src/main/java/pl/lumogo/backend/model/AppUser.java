@@ -43,6 +43,9 @@ public class AppUser {
     @Column(columnDefinition = "TEXT")
     private String favoriteActivities;
 
+    @Column(length = 1)
+    private String temperatureUnit = "C";
+
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -78,6 +81,14 @@ public class AppUser {
 
     public void setFavoriteActivities(String favoriteActivities) {
         this.favoriteActivities = favoriteActivities;
+    }
+
+    public String getTemperatureUnit() {
+        return temperatureUnit;
+    }
+
+    public void setTemperatureUnit(String temperatureUnit) {
+        this.temperatureUnit = temperatureUnit;
     }
 
     public Long getId() {

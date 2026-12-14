@@ -72,7 +72,7 @@ class BestWindowTest {
         assertThat(recommendation.end).isEqualTo("15:30");
         assertThat(recommendation.recommendation)
             .contains("14:00", "15:30", "12.0°C", "0%")
-            .contains(recommendation.scoreCategory.toLowerCase(java.util.Locale.ROOT));
+            .contains("Conditions: very good");
         server.verify();
     }
 
